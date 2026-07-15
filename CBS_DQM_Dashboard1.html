@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBS cRCT · Data Quality Monitor · Rwanda</title>
+<style>
+  /* ── Tokens ── */
+  :root {
+    --navy:   #1C3557;
+    --teal:   #0D7B74;
+    --teal2:  #00A896;
+    --green:  #1A7A4A;
+    --amber:  #B7770D;
+    --red:    #B03A2E;
+    --lgrey:  #F0F4F8;
+    --mgrey:  #C8D6E0;
+    --dgrey:  #4A5568;
+    --white:  #FFFFFF;
+    --border: #D4DFE8;
+    --font:   'Segoe UI', system-ui, sans-serif;
+    --mono:   'Consolas', monospace;
+  }
+
+  /* ── Reset ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    background: #EBF0F5;
+    color: var(--navy);
+    min-height: 100vh;
+  }
+
+  /* ── Top bar ── */
+  .topbar {
+    background: var(--navy);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-logo {
+    width: 32px; height: 32px;
+    background: var(--teal);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 14px; color: white; letter-spacing: -0.5px;
+  }
+  .topbar-title { font-size: 15px; font-weight: 600; }
+  .topbar-sub { font-size: 12px; opacity: 0.6; margin-top: 1px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .last-refresh { font-size: 11px; opacity: 0.7; }
+  .btn-refresh {
+    background: var(--teal);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.15s;
+  }
+  .btn-refresh:hover { background: var(--teal2); }
+  .btn-refresh.loading { opacity: 0.7; pointer-events: none; }
+  .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Config panel ── */
+  .config-bar {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .config-bar label { font-size: 12px; color: var(--dgrey); font-weight: 600; }
+  .config-bar input, .config-bar select {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    color: var(--navy);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .config-bar input:focus, .config-bar select:focus { border-color: var(--teal); }
+  .config-bar input[type="password"] { width: 280px; font-family: var(--mono); }
+  .config-bar input[type="text"] { width: 220px; font-family: var(--mono); }
+  .config-badge { font-size: 11px; padding: 3px 8px; border-radius: 4px; font-weight: 600; }
+  .badge-ok { background: #D4EDDA; color: var(--green); }
+  .badge-err { background: #FDECEA; color: var(--red); }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    padding: 0 28px;
+    background: white;
+    border-bottom: 2px solid var(--border);
+  }
+  .tab {
+    padding: 12px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--dgrey);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tab:hover { color: var(--teal); }
+  .tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+  .tab-badge {
+    background: var(--red);
+    color: white;
+    border-radius: 10px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .tab-badge.ok { background: var(--green); }
+  .tab-badge.warn { background: var(--amber); }
+
+  /* ── Main layout ── */
+  .main { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── Alert banner ── */
+  .alert-banner {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 12px;
+    font-size: 13px; font-weight: 500;
+  }
+  .alert-banner.red { background: #FDECEA; color: var(--red); border: 1px solid #F5C6C3; }
+  .alert-banner.amber { background: #FEF5E0; color: var(--amber); border: 1px solid #F5DDA0; }
+  .alert-banner.green { background: #D4EDDA; color: var(--green); border: 1px solid #A8D8B4; }
+  .alert-icon { font-size: 18px; }
+
+  /* ── KPI grid ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .kpi-card {
+    background: white;
+    border-radius: 10px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .kpi-label { font-size: 11px; color: var(--dgrey); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .kpi-value { font-size: 28px; font-weight: 700; color: var(--navy); line-height: 1; }
+  .kpi-value.red { color: var(--red); }
+  .kpi-value.amber { color: var(--amber); }
+  .kpi-value.green { color: var(--green); }
+  .kpi-sub { font-size: 11px; color: var(--dgrey); margin-top: 4px; }
+  .kpi-bar { height: 3px; background: var(--lgrey); border-radius: 2px; margin-top: 8px; }
+  .kpi-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+  /* ── Section headings ── */
+  .section-head {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px; margin-top: 28px;
+  }
+  .section-head:first-child { margin-top: 0; }
+  .section-head h2 { font-size: 15px; font-weight: 700; color: var(--navy); }
+  .section-head .sh-badge {
+    font-size: 11px; padding: 3px 8px; border-radius: 4px;
+    font-weight: 600; background: var(--lgrey); color: var(--dgrey);
+  }
+  .sh-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Data table ── */
+  .dt-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 24px; }
+  table { border-collapse: collapse; width: 100%; background: white; font-size: 12.5px; }
+  thead tr { background: var(--navy); }
+  thead th { padding: 10px 14px; text-align: left; color: white; font-weight: 600; font-size: 11.5px; white-space: nowrap; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #F7FAFC; }
+  tbody td { padding: 9px 14px; color: var(--navy); }
+  .td-muted { color: var(--dgrey); }
+  .empty-row td { text-align: center; padding: 32px; color: var(--dgrey); font-style: italic; }
+
+  /* ── Status pills ── */
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.ok     { background: #D4EDDA; color: var(--green); }
+  .pill.warn   { background: #FEF5E0; color: var(--amber); }
+  .pill.flag   { background: #FDECEA; color: var(--red); }
+  .pill.info   { background: #E0F0FF; color: #1565C0; }
+  .pill::before { content: '●'; font-size: 8px; }
+
+  /* ── Progress bars ── */
+  .prog-wrap { display: flex; align-items: center; gap: 10px; }
+  .prog-bar { flex: 1; height: 6px; background: var(--lgrey); border-radius: 3px; overflow: hidden; min-width: 80px; }
+  .prog-fill { height: 100%; border-radius: 3px; }
+  .prog-fill.green { background: var(--green); }
+  .prog-fill.amber { background: var(--amber); }
+  .prog-fill.red   { background: var(--red); }
+  .prog-pct { font-size: 11px; font-weight: 700; color: var(--navy); min-width: 34px; text-align: right; }
+
+  /* ── Flags panel ── */
+  .flags-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+  .flag-item {
+    background: white; border-radius: 8px; border: 1px solid var(--border);
+    padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;
+  }
+  .flag-item.sev-high { border-left: 4px solid var(--red); }
+  .flag-item.sev-medium { border-left: 4px solid var(--amber); }
+  .flag-item.sev-low { border-left: 4px solid var(--teal); }
+  .flag-icon { font-size: 18px; margin-top: 1px; }
+  .flag-body { flex: 1; }
+  .flag-title { font-size: 13px; font-weight: 600; color: var(--navy); }
+  .flag-detail { font-size: 12px; color: var(--dgrey); margin-top: 3px; }
+  .flag-meta { font-size: 11px; color: var(--dgrey); margin-top: 5px; }
+  .flag-actions { display: flex; gap: 6px; }
+  .flag-btn {
+    padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: white; cursor: pointer; color: var(--navy);
+    transition: all 0.1s;
+  }
+  .flag-btn:hover { background: var(--lgrey); }
+
+  /* ── Two-column grid ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+  .panel {
+    background: white; border-radius: 10px; border: 1px solid var(--border);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05); padding: 18px 20px;
+  }
+  .panel h3 { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 14px; }
+
+  /* ── Enumerator table ── */
+  .enum-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .enum-row:last-child { border-bottom: none; }
+  .enum-id { font-size: 12px; font-weight: 700; color: var(--teal); min-width: 60px; font-family: var(--mono); }
+  .enum-name { font-size: 12px; color: var(--navy); flex: 1; }
+  .enum-stat { font-size: 12px; font-weight: 600; color: var(--navy); min-width: 28px; text-align: right; }
+
+  /* ── Heatmap ── */
+  .heatmap { width: 100%; border-collapse: collapse; font-size: 11px; }
+  .heatmap th { padding: 5px 8px; font-weight: 600; color: var(--dgrey); text-align: center; }
+  .heatmap td { padding: 4px 6px; text-align: center; border-radius: 4px; font-weight: 600; }
+  .h0 { background: #F0F4F8; color: #A0AEC0; }
+  .h1 { background: #D4EDDA; color: var(--green); }
+  .h2 { background: #C6F0E0; color: #0D6B40; }
+  .h3 { background: #FEF5E0; color: var(--amber); }
+  .h4 { background: #FDECEA; color: var(--red); }
+
+  /* ── Spinner overlay ── */
+  #loading-overlay {
+    position: fixed; inset: 0; background: rgba(28,53,87,0.7);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; color: white; gap: 14px;
+  }
+  #loading-overlay.hidden { display: none; }
+  .big-spin { font-size: 40px; animation: spin 0.9s linear infinite; }
+  .load-text { font-size: 16px; font-weight: 500; }
+  .load-sub { font-size: 13px; opacity: 0.7; }
+
+  /* ── No-data state ── */
+  .no-data {
+    text-align: center; padding: 60px 20px; color: var(--dgrey);
+  }
+  .no-data-icon { font-size: 48px; margin-bottom: 12px; }
+  .no-data h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; color: var(--navy); }
+  .no-data p { font-size: 13px; }
+
+  /* ── Download btn ── */
+  .btn-export {
+    background: white; border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 14px;
+    font-size: 12px; font-weight: 600; color: var(--navy);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: all 0.1s;
+  }
+  .btn-export:hover { background: var(--lgrey); border-color: var(--teal); color: var(--teal); }
+
+  .flex-end { display: flex; justify-content: flex-end; margin-bottom: 10px; gap: 8px; }
+
+  /* ── ZSTD colours ── */
+  .zstd-severe { color: var(--red); font-weight: 700; }
+  .zstd-flag   { color: var(--amber); font-weight: 700; }
+  .zstd-ok     { color: var(--green); }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loading-overlay">
+  <div class="big-spin">⟳</div>
+  <div class="load-text">Pulling data from KoboToolbox…</div>
+  <div class="load-sub" id="load-progress">Connecting to API…</div>
+</div>
+
+<!-- Top bar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-logo">CBS</div>
+    <div>
+      <div class="topbar-title">CBS cRCT · Data Quality Monitor</div>
+      <div class="topbar-sub">Rwanda Sub-Study · Endline Data Collection</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="last-refresh" id="last-refresh-label">Not yet loaded</div>
+    <button class="btn-refresh" id="btn-refresh" onclick="loadData()">
+      <span>⟳</span> Refresh Data
+    </button>
+  </div>
+</div>
+
+<!-- Config bar -->
+<div class="config-bar">
+  <div>
+    <label>KOBO API TOKENnnnnnnn</label><br>
+    <input type="password" id="cfg-token" value="e3027ceb2b723b478dd5f1f6b62188ff3a168e7e" placeholder="Your KoboToolbox API token">
+  </div>
+  <div>
+    <label>FORM ASSET UID</label><br>
+    <input type="text" id="cfg-uid" value="aMe5KtjChuvLskuefXxsrH" placeholder="Asset UID">
+  </div>
+  <div>
+    <label>DATE FILTER</label><br>
+    <select id="cfg-period" onchange="renderAll()">
+      <option value="today">Today</option>
+      <option value="week" selected>This week</option>
+      <option value="month">This month</option>
+      <option value="all">All submissions</option>
+    </select>
+  </div>
+  <div id="api-status"></div>
+</div>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('overview')">📊 Overview</div>
+  <div class="tab" onclick="switchTab('daily')" id="tab-daily">🔴 Daily Flags <span class="tab-badge" id="badge-daily">0</span></div>
+  <div class="tab" onclick="switchTab('weekly')" id="tab-weekly">📅 Weekly Metrics</div>
+  <div class="tab" onclick="switchTab('enumerators')">👤 Enumerators</div>
+  <div class="tab" onclick="switchTab('records')">📋 All Records</div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TAB: OVERVIEW -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div class="main">
+<div class="tab-panel active" id="panel-overview">
+
+  <div id="overview-alert"></div>
+
+  <!-- KPI row -->
+  <div class="kpi-grid" id="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Submissions</div>
+      <div class="kpi-value" id="kpi-total">—</div>
+      <div class="kpi-sub" id="kpi-total-sub">Loading…</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpi-total-bar" style="width:0%;background:var(--teal)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Active Enumerators</div>
+      <div class="kpi-value" id="kpi-enum">—</div>
+      <div class="kpi-sub">With submissions today</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Flags Today</div>
+      <div class="kpi-value red" id="kpi-flags">—</div>
+      <div class="kpi-sub" id="kpi-flags-sub">Across all checks</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Missingness Rate</div>
+      <div class="kpi-value" id="kpi-missing">—</div>
+      <div class="kpi-sub">Target: 0%  Tolerance: 0%</div>
+      <div class="kpi-bar"><div class="kpi-bar-fill" id="kpi-missing-bar" style="width:0%;background:var(--green)"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Flatliners</div>
+      <div class="kpi-value" id="kpi-flat">—</div>
+      <div class="kpi-sub">STDEV=0 responses  Target: 0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Outliers Flagged</div>
+      <div class="kpi-value" id="kpi-outlier">—</div>
+      <div class="kpi-sub">z-score &gt;2 SD  Target: ≤1%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Duration Issues</div>
+      <div class="kpi-value" id="kpi-dur">—</div>
+      <div class="kpi-sub">Outside 40–120 min  Target: 0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Duplicate Records</div>
+      <div class="kpi-value" id="kpi-dup">—</div>
+      <div class="kpi-sub">Identical row check  Target: 0</div>
+    </div>
+  </div>
+
+  <!-- Two column: flags summary + enumerator performance -->
+  <div class="two-col">
+    <div class="panel">
+      <h3>⚠ Active Flags by Severity</h3>
+      <div id="flag-summary-chart"></div>
+    </div>
+    <div class="panel">
+      <h3>📅 Submissions per Day (Last 14 days)</h3>
+      <div id="daily-trend-chart" style="overflow-x:auto"></div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="panel">
+      <h3>👤 Enumerator Submission Count (This Week)</h3>
+      <div id="enum-overview-list"></div>
+    </div>
+    <div class="panel">
+      <h3>⏱ Avg Interview Duration by Enumerator</h3>
+      <div id="dur-overview-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TAB: DAILY FLAGS -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="panel-daily">
+  <div class="flex-end">
+    <button class="btn-export" onclick="exportFlags()">⬇ Export Flags CSV</button>
+  </div>
+
+  <div class="section-head">
+    <h2>Missingness</h2>
+    <span class="sh-badge">Target: 0%</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-missing">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Field</th><th>Missing Count</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="6">No missingness detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Flatliners</h2>
+    <span class="sh-badge">STDEV = 0  ·  Target: 0 cases</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-flat">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Scale</th><th>All Responses</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="6">No flatliners detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Unlikely / Extreme Patterns</h2>
+    <span class="sh-badge">Target: 0 cases  ·  Tolerance: ≤1%</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-pattern">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Scale</th><th>Pattern Type</th><th>Sequence</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">No unlikely patterns detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Outliers (z-score &gt; 2 SD)</h2>
+    <span class="sh-badge">Target: ≤1%</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-outlier">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Variable</th><th>Value</th><th>z-Score</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">No outliers detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Interview Duration</h2>
+    <span class="sh-badge">Target: 50–120 min  ·  Borderline: 40–49 min</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-duration">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Start</th><th>End</th><th>Duration (min)</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">No duration issues detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Interview Time Window</h2>
+    <span class="sh-badge">Target: 09:30–17:00</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-timewindow">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Start Time</th><th>End Time</th><th>Issue</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">All interviews within permitted hours</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Inter-Interview Gap</h2>
+    <span class="sh-badge">Target: ≥1 hr  ·  Flag: &lt;10 min or &gt;30 min idle</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-gap">
+      <thead><tr><th>Enumerator</th><th>Date</th><th>Interview A</th><th>Interview B</th><th>Gap (min)</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="6">No inter-interview gap issues detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Duplicate Records</h2>
+    <span class="sh-badge">Target: 0</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-dup">
+      <thead><tr><th>Submission IDs</th><th>Enumerator</th><th>Date</th><th>Reason Flagged</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="5">No duplicates detected</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Straight-Lining (Lmax)</h2>
+    <span class="sh-badge">Flag when Lmax ≥ ceil(0.67 × scale items)</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-straight">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Date</th><th>Scale</th><th>Lmax</th><th>Threshold</th><th>Repeated Value</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="8">No straight-lining detected</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TAB: WEEKLY METRICS -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="panel-weekly">
+
+  <div class="section-head">
+    <h2>Cronbach's Alpha by Scale</h2>
+    <span class="sh-badge">Target: ≥0.70  ·  Tolerance: 0.65–0.69</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-alpha">
+      <thead><tr><th>Scale</th><th>Items</th><th>n</th><th>α (Cronbach)</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="6">Insufficient data for alpha calculation (need ≥30 records)</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Item–Total Correlations</h2>
+    <span class="sh-badge">Target: ≥0.30  ·  Tolerance: 0.25–0.29</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-itc">
+      <thead><tr><th>Scale</th><th>Item</th><th>r (item-total)</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="4">Insufficient data for item-total correlation (need ≥30 records)</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Inter-Item Correlation</h2>
+    <span class="sh-badge">Target: 0.20–0.50  ·  Tolerance: 0.15–0.19 or 0.51–0.60</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-iic">
+      <thead><tr><th>Scale</th><th>Mean r (inter-item)</th><th>Status</th><th>Interpretation</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="4">Insufficient data for inter-item correlation (need ≥30 records)</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Avg Interview Duration by Enumerator (Weekly)</h2>
+    <span class="sh-badge">Monitor consistency within and between enumerators</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-dur-weekly">
+      <thead><tr><th>Enumerator</th><th>Interviews This Week</th><th>Mean Duration (min)</th><th>Min</th><th>Max</th><th>SD</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>ZSTD Misfit (Response Pattern Consistency)</h2>
+    <span class="sh-badge">Flag: |ZSTD| &gt;2.0  ·  Severe: |ZSTD| &gt;3.0</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-zstd">
+      <thead><tr><th>Submission ID</th><th>Enumerator</th><th>Scale</th><th>ZSTD</th><th>Infit MNSQ</th><th>Outfit MNSQ</th><th>Status</th></tr></thead>
+      <tbody><tr class="empty-row"><td colspan="7">Insufficient data for ZSTD misfit (need ≥30 records)</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section-head">
+    <h2>Submission Heatmap by Enumerator × Day</h2>
+    <span class="sh-badge">This week</span>
+    <div class="sh-line"></div>
+  </div>
+  <div class="panel" style="margin-bottom:24px;overflow-x:auto">
+    <table class="heatmap" id="tbl-heatmap">
+      <thead><tr><th>Enumerator</th></tr></thead>
+      <tbody><tr><td class="h0">No data</td></tr></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TAB: ENUMERATORS -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="panel-enumerators">
+  <div class="dt-wrap">
+    <table id="tbl-enumerators">
+      <thead><tr>
+        <th>Enumerator ID</th><th>Name</th><th>Total Submissions</th>
+        <th>Today</th><th>This Week</th><th>Avg Duration (min)</th>
+        <th>Flags</th><th>Flatliners</th><th>Duration Issues</th><th>Status</th>
+      </tr></thead>
+      <tbody><tr class="empty-row"><td colspan="10">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════ -->
+<!-- TAB: ALL RECORDS -->
+<!-- ════════════════════════════════════════════════════════ -->
+<div class="tab-panel" id="panel-records">
+  <div class="flex-end">
+    <button class="btn-export" onclick="exportRecords()">⬇ Export CSV</button>
+  </div>
+  <div class="dt-wrap">
+    <table id="tbl-records">
+      <thead><tr>
+        <th>#</th><th>Submission ID</th><th>Enumerator</th><th>Date</th>
+        <th>Start</th><th>End</th><th>Duration (min)</th>
+        <th>Flags</th><th>Geopoint</th>
+      </tr></thead>
+      <tbody><tr class="empty-row"><td colspan="9">No records loaded yet</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════
+const KOBO_BASE = 'https://kf.kobotoolbox.org';
+const PAGE_SIZE = 3000;
+
+// Scale definitions — map scale name to Kobo field prefixes / names
+// Update these variable names to match your actual Kobo form fields
+const SCALES = {
+  'Social Dignity':       { prefix: 'dignity_', items: 35 },
+  'PHQ-9 Depression':     { prefix: 'phq_',     items: 9  },
+  'GAD-7 Anxiety':        { prefix: 'GAD_',     items: 7  },
+  'PCL-5 PTSD':           { prefix: 'pcl_',     items: 20 },
+  'WHO-5 Wellbeing':      { prefix: 'well_',    items: 5  },
+  'Psychosomatic':        { prefix: 'somatic_', items: 8  },
+  'CD-RISC Resilience':   { prefix: 're_',      items: 10 },
+  'ARM Resilience':       { prefix: 'arm_',     items: 17 },
+  'Social Cohesion':      { prefix: 'cohesion_',items: 16 },
+  'Family Functioning':   { prefix: 'family_',  items: 16 },
+  'Ubuntu Scale':         { prefix: 'Ubuntu_',  items: 19 },
+};
+
+// Expected Kobo field names
+const FIELDS = {
+  enumerator:   '_submitted_by',
+  start:        'start',
+  end:          'end',
+  geopoint:     '_geolocation',
+  sub_id:       '_id',
+  sub_date:     '_submission_time',
+};
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let RAW_DATA   = [];
+let ALL_FLAGS  = [];
+let currentTab = 'overview';
+
+// ═══════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════
+function today() { return new Date().toISOString().split('T')[0]; }
+function thisWeekStart() {
+  const d = new Date(); d.setDate(d.getDate() - d.getDay()); return d.toISOString().split('T')[0];
+}
+function fmt(dt) { if (!dt) return '—'; const d = new Date(dt); return d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(dt) { if (!dt) return '—'; return new Date(dt).toLocaleDateString('en-GB'); }
+function fmtTime(dt) { if (!dt) return '—'; return new Date(dt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function durMin(start, end) {
+  if (!start || !end) return null;
+  return Math.round((new Date(end) - new Date(start)) / 60000);
+}
+function mean(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
+function sd(arr) {
+  if (arr.length < 2) return 0;
+  const m = mean(arr); return Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/(arr.length-1));
+}
+function zscore(val, m, s) { return s === 0 ? 0 : (val - m) / s; }
+function pill(type, label) { return `<span class="pill ${type}">${label}</span>`; }
+
+function progBar(val, max, color) {
+  const pct = max ? Math.min(100, (val/max)*100) : 0;
+  return `<div class="prog-wrap">
+    <div class="prog-bar"><div class="prog-fill ${color}" style="width:${pct}%"></div></div>
+    <span class="prog-pct">${val}</span>
+  </div>`;
+}
+
+function emptyRow(cols, msg) { return `<tr class="empty-row"><td colspan="${cols}">${msg}</td></tr>`; }
+
+// ═══════════════════════════════════════════════════════════
+// PERIOD FILTER
+// ═══════════════════════════════════════════════════════════
+function filterByPeriod(data) {
+  const period = document.getElementById('cfg-period').value;
+  const now = new Date();
+  return data.filter(r => {
+    const d = new Date(r[FIELDS.sub_date] || r['_submission_time'] || r['start']);
+    if (period === 'today')  return d.toISOString().split('T')[0] === today();
+    if (period === 'week')   return d.toISOString().split('T')[0] >= thisWeekStart();
+    if (period === 'month')  return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    return true;
+  });
+}
+
+function todayData()     { return RAW_DATA.filter(r => { const d = new Date(r[FIELDS.sub_date]||r['start']); return d.toISOString().split('T')[0] === today(); }); }
+function thisWeekData()  { return RAW_DATA.filter(r => { const d = new Date(r[FIELDS.sub_date]||r['start']); return d.toISOString().split('T')[0] >= thisWeekStart(); }); }
+
+// ═══════════════════════════════════════════════════════════
+// KOBO API
+// ═══════════════════════════════════════════════════════════
+async function fetchKobo() {
+  const token = document.getElementById('cfg-token').value.trim();
+  const uid   = document.getElementById('cfg-uid').value.trim();
+  if (!token || !uid) throw new Error('Token and Asset UID are required');
+
+  const url = `${KOBO_BASE}/api/v2/assets/${uid}/data/?format=json&limit=${PAGE_SIZE}`;
+  const resp = await fetch(url, {
+    headers: { 'Authorization': `Token ${token}`, 'Accept': 'application/json' }
+  });
+  if (!resp.ok) {
+    const txt = await resp.text();
+    throw new Error(`API error ${resp.status}: ${txt.slice(0,200)}`);
+  }
+  const json = await resp.json();
+  return json.results || [];
+}
+
+// ═══════════════════════════════════════════════════════════
+// MAIN LOAD
+// ═══════════════════════════════════════════════════════════
+async function loadData() {
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  document.getElementById('btn-refresh').classList.add('loading');
+  document.getElementById('load-progress').textContent = 'Connecting to KoboToolbox API…';
+
+  try {
+    document.getElementById('load-progress').textContent = 'Downloading submissions…';
+    RAW_DATA = await fetchKobo();
+
+    document.getElementById('load-progress').textContent = `Processing ${RAW_DATA.length} records…`;
+    document.getElementById('api-status').innerHTML = `<span class="config-badge badge-ok">✓ Connected — ${RAW_DATA.length} total submissions</span>`;
+
+    await new Promise(r => setTimeout(r, 100));
+    document.getElementById('load-progress').textContent = 'Running data quality checks…';
+
+    ALL_FLAGS = [];
+    renderAll();
+
+    const now = new Date();
+    document.getElementById('last-refresh-label').textContent = 'Last refreshed: ' + now.toLocaleTimeString('en-GB');
+  } catch(e) {
+    document.getElementById('api-status').innerHTML = `<span class="config-badge badge-err">✗ ${e.message}</span>`;
+    showDemoMode(e.message);
+  } finally {
+    document.getElementById('loading-overlay').classList.add('hidden');
+    document.getElementById('btn-refresh').classList.remove('loading');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// DEMO MODE (when API unavailable)
+// ═══════════════════════════════════════════════════════════
+function showDemoMode(err) {
+  // Inject synthetic demo data so dashboard is still functional
+  RAW_DATA = generateDemoData(120);
+  document.getElementById('api-status').innerHTML =
+    `<span class="config-badge badge-err">⚠ DEMO MODE — API unreachable (${err.slice(0,60)})</span>`;
+  document.getElementById('last-refresh-label').textContent = 'Demo data — not live';
+  renderAll();
+}
+
+function generateDemoData(n) {
+  const enums = ['C001','C002','C003','C004','C005','C006','C007','C008'];
+  const enumNames = {'C001':'Mugisha Jean','C002':'Uwimana Alice','C003':'Habimana Eric',
+    'C004':'Iradukunda Marie','C005':'Nkurunziza Paul','C006':'Mukamana Grace',
+    'C007':'Bizimana Claude','C008':'Uwase Diane'};
+  const data = [];
+  const base = new Date(); base.setDate(base.getDate()-14);
+  for (let i=0; i<n; i++) {
+    const d = new Date(base); d.setDate(d.getDate() + Math.floor(Math.random()*14));
+    const hStart = 9 + Math.floor(Math.random()*7); // 9–16
+    const mStart = Math.floor(Math.random()*60);
+    const durMin = 40 + Math.floor(Math.random()*100);
+    const startDt = new Date(d); startDt.setHours(hStart, mStart, 0);
+    const endDt = new Date(startDt.getTime() + durMin*60000);
+    const en = enums[Math.floor(Math.random()*enums.length)];
+    const rec = {
+      '_id': 1000+i, '_submission_time': d.toISOString(),
+      '_submitted_by': en, '_enum_name': enumNames[en],
+      'start': startDt.toISOString(), 'end': endDt.toISOString(),
+      '_geolocation': [-1.9 + (Math.random()-0.5)*0.2, 30.0 + (Math.random()-0.5)*0.2],
+      'age': 25 + Math.floor(Math.random()*50),
+    };
+    // Add scale items
+    Object.entries(SCALES).forEach(([scale, cfg]) => {
+      const base_val = 1 + Math.floor(Math.random()*4);
+      for (let q=1; q<=cfg.items; q++) {
+        // Inject flatliners for C002
+        if (en === 'C002' && Math.random() < 0.15) {
+          rec[`${cfg.prefix}${q}`] = base_val;
+        } else {
+          rec[`${cfg.prefix}${q}`] = 0 + Math.floor(Math.random()*5);
+        }
+      }
+    });
+    // Inject outlier
+    if (i === 7) { rec['age'] = 211; }
+    // Inject duration issue
+    if (i === 15) { rec['end'] = new Date(startDt.getTime() + 22*60000).toISOString(); }
+    // Inject out-of-hours
+    if (i === 20) { const t=new Date(d); t.setHours(7,10,0); rec['start']=t.toISOString(); rec['end']=new Date(t.getTime()+70*60000).toISOString(); }
+    data.push(rec);
+  }
+  return data;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER ALL
+// ═══════════════════════════════════════════════════════════
+function renderAll() {
+  ALL_FLAGS = [];
+  const filtered = filterByPeriod(RAW_DATA);
+  renderOverview(filtered);
+  renderDailyFlags(filtered);
+  renderWeeklyMetrics(filtered);
+  renderEnumerators(filtered);
+  renderRecords(filtered);
+  // Update flag badge
+  const high = ALL_FLAGS.filter(f=>f.sev==='high').length;
+  const total = ALL_FLAGS.length;
+  const badge = document.getElementById('badge-daily');
+  badge.textContent = total;
+  badge.className = 'tab-badge' + (high>0?' ':' ok');
+  if (high > 0) badge.style.background='var(--red)';
+  else if (total > 0) badge.style.background='var(--amber)';
+  else badge.style.background='var(--green)';
+}
+
+// ═══════════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════════
+function renderOverview(data) {
+  const td = todayData();
+  const tw = thisWeekData();
+
+  // KPIs
+  setKPI('kpi-total', data.length, `of ${RAW_DATA.length} total`, data.length/Math.max(RAW_DATA.length,1)*100, 'var(--teal)');
+
+  const enumsToday = new Set(td.map(r=>r[FIELDS.enumerator]||r['_submitted_by'])).size;
+  document.getElementById('kpi-enum').textContent = enumsToday;
+
+  // Duration issues
+  let durIssues = 0;
+  data.forEach(r => {
+    const d = durMin(r[FIELDS.start]||r['start'], r[FIELDS.end]||r['end']);
+    if (d !== null && (d < 40 || d > 120)) durIssues++;
+  });
+  const durEl = document.getElementById('kpi-dur');
+  durEl.textContent = durIssues;
+  durEl.className = 'kpi-value ' + (durIssues===0?'green':durIssues<3?'amber':'red');
+
+  // Duplicates
+  const dups = detectDuplicates(data).length;
+  const dupEl = document.getElementById('kpi-dup');
+  dupEl.textContent = dups;
+  dupEl.className = 'kpi-value ' + (dups===0?'green':'red');
+
+  // Flatliners
+  let flatCount = 0;
+  data.forEach(r => { if (detectFlatliners(r).length > 0) flatCount++; });
+  const flatEl = document.getElementById('kpi-flat');
+  flatEl.textContent = flatCount;
+  flatEl.className = 'kpi-value ' + (flatCount===0?'green':flatCount<3?'amber':'red');
+
+  // Outliers
+  let outlierCount = countOutliers(data);
+  const outEl = document.getElementById('kpi-outlier');
+  outEl.textContent = outlierCount;
+  outEl.className = 'kpi-value ' + (outlierCount===0?'green':outlierCount<3?'amber':'red');
+
+  // Missingness
+  const {rate} = calcMissingness(data);
+  const missPct = (rate*100).toFixed(1)+'%';
+  const missEl = document.getElementById('kpi-missing');
+  missEl.textContent = missPct;
+  missEl.className = 'kpi-value ' + (rate===0?'green':rate<0.02?'amber':'red');
+  const missBar = document.getElementById('kpi-missing-bar');
+  missBar.style.width = Math.min(100, rate*100*5)+'%';
+  missBar.style.background = rate===0 ? 'var(--green)' : rate<0.02 ? 'var(--amber)' : 'var(--red)';
+
+  // Total flags
+  const totalFlags = flatCount + outlierCount + dups + durIssues;
+  const flagEl = document.getElementById('kpi-flags');
+  flagEl.textContent = totalFlags;
+  flagEl.className = 'kpi-value ' + (totalFlags===0?'green':totalFlags<5?'amber':'red');
+  document.getElementById('kpi-flags-sub').textContent = `High:${ALL_FLAGS.filter(f=>f.sev==='high').length} Medium:${ALL_FLAGS.filter(f=>f.sev==='medium').length}`;
+
+  // Overview alert
+  const alertEl = document.getElementById('overview-alert');
+  if (totalFlags === 0) {
+    alertEl.innerHTML = `<div class="alert-banner green"><span class="alert-icon">✅</span> All checks passed. No flags detected in the selected period.</div>`;
+  } else if (ALL_FLAGS.filter(f=>f.sev==='high').length > 0) {
+    alertEl.innerHTML = `<div class="alert-banner red"><span class="alert-icon">🔴</span> <strong>${ALL_FLAGS.filter(f=>f.sev==='high').length} high-severity flags</strong> require immediate attention. Check the Daily Flags tab.</div>`;
+  } else {
+    alertEl.innerHTML = `<div class="alert-banner amber"><span class="alert-icon">⚠</span> <strong>${totalFlags} flags</strong> detected. Review the Daily Flags tab.</div>`;
+  }
+
+  // Flag summary
+  const flagTypes = {};
+  ALL_FLAGS.forEach(f => { flagTypes[f.type] = (flagTypes[f.type]||0)+1; });
+  let fsHtml = '';
+  if (Object.keys(flagTypes).length === 0) {
+    fsHtml = '<div style="color:var(--dgrey);font-size:13px;padding:20px;text-align:center">No flags detected ✓</div>';
+  } else {
+    const max = Math.max(...Object.values(flagTypes));
+    Object.entries(flagTypes).sort((a,b)=>b[1]-a[1]).forEach(([type,cnt]) => {
+      const pct = Math.round(cnt/max*100);
+      const col = type.includes('flat')||type.includes('dup') ? 'red' : type.includes('dur')||type.includes('out') ? 'amber' : 'green';
+      fsHtml += `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span style="font-size:12px;font-weight:600;min-width:130px;color:var(--navy)">${type}</span>
+        <div class="prog-bar" style="flex:1"><div class="prog-fill ${col}" style="width:${pct}%"></div></div>
+        <span style="font-size:12px;font-weight:700;color:var(--navy);min-width:24px">${cnt}</span>
+      </div>`;
+    });
+  }
+  document.getElementById('flag-summary-chart').innerHTML = fsHtml;
+
+  // Daily trend (last 14 days)
+  const days = [];
+  for (let i=13; i>=0; i--) {
+    const d = new Date(); d.setDate(d.getDate()-i);
+    days.push(d.toISOString().split('T')[0]);
+  }
+  const dayCounts = {};
+  days.forEach(d => dayCounts[d]=0);
+  RAW_DATA.forEach(r => {
+    const d = (r[FIELDS.sub_date]||r['start']||'').split('T')[0];
+    if (dayCounts[d] !== undefined) dayCounts[d]++;
+  });
+  const maxCount = Math.max(...Object.values(dayCounts), 1);
+  let trendHtml = '<table style="width:100%;border-collapse:collapse">';
+  trendHtml += '<tr>';
+  days.forEach(d => {
+    const cnt = dayCounts[d];
+    const h = Math.max(4, Math.round((cnt/maxCount)*80));
+    const col = cnt===0 ? '#E2E8F0' : cnt<5 ? 'var(--teal)' : 'var(--navy)';
+    trendHtml += `<td style="text-align:center;vertical-align:bottom;padding:0 2px">
+      <div style="height:${h}px;background:${col};border-radius:3px 3px 0 0;margin:0 auto;width:24px" title="${d}: ${cnt} submissions"></div>
+    </td>`;
+  });
+  trendHtml += '</tr><tr>';
+  days.forEach(d => {
+    const label = d.slice(5); // MM-DD
+    trendHtml += `<td style="text-align:center;font-size:9px;color:var(--dgrey);padding:2px 1px">${label}</td>`;
+  });
+  trendHtml += '</tr></table>';
+  document.getElementById('daily-trend-chart').innerHTML = trendHtml;
+
+  // Enumerator overview
+  const enumMap = {};
+  tw.forEach(r => {
+    const e = r[FIELDS.enumerator]||r['_submitted_by']||'Unknown';
+    if (!enumMap[e]) enumMap[e] = {n:0, name:r['_enum_name']||e};
+    enumMap[e].n++;
+  });
+  const maxN = Math.max(...Object.values(enumMap).map(v=>v.n), 1);
+  let enumHtml = '';
+  Object.entries(enumMap).sort((a,b)=>b[1].n-a[1].n).slice(0,8).forEach(([id,v]) => {
+    const col = v.n>=5?'green':v.n>=2?'amber':'red';
+    enumHtml += `<div class="enum-row">
+      <span class="enum-id">${id}</span>
+      <span class="enum-name">${v.name}</span>
+      ${progBar(v.n, maxN, col)}
+    </div>`;
+  });
+  document.getElementById('enum-overview-list').innerHTML = enumHtml || '<div style="color:var(--dgrey);font-size:13px;padding:20px;text-align:center">No submissions this week</div>';
+
+  // Duration overview
+  const durMap = {};
+  tw.forEach(r => {
+    const e = r[FIELDS.enumerator]||r['_submitted_by']||'Unknown';
+    const d = durMin(r[FIELDS.start]||r['start'], r[FIELDS.end]||r['end']);
+    if (d !== null) { if (!durMap[e]) durMap[e]=[]; durMap[e].push(d); }
+  });
+  let durHtml = '';
+  Object.entries(durMap).sort((a,b)=>a[0].localeCompare(b[0])).slice(0,8).forEach(([id,durs]) => {
+    const avg = Math.round(mean(durs));
+    const col = avg>=50&&avg<=120?'green':avg>=40?'amber':'red';
+    durHtml += `<div class="enum-row">
+      <span class="enum-id">${id}</span>
+      <span class="enum-name">${avg} min avg (n=${durs.length})</span>
+      ${progBar(avg, 150, col)}
+    </div>`;
+  });
+  document.getElementById('dur-overview-list').innerHTML = durHtml || '<div style="color:var(--dgrey);font-size:13px;padding:20px;text-align:center">No duration data</div>';
+}
+
+function setKPI(id, val, sub, pct, color) {
+  document.getElementById(id).textContent = val;
+  const subEl = document.getElementById(id+'-sub');
+  if (subEl) subEl.textContent = sub;
+  const barEl = document.getElementById(id+'-bar');
+  if (barEl) { barEl.style.width=Math.min(100,pct)+'%'; barEl.style.background=color; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// CHECK FUNCTIONS
+// ═══════════════════════════════════════════════════════════
+
+// Missingness
+function calcMissingness(data) {
+  let totalFields = 0, missingFields = 0;
+  const missingItems = [];
+  data.forEach(r => {
+    Object.entries(SCALES).forEach(([scale, cfg]) => {
+      for (let q=1; q<=cfg.items; q++) {
+        const key = `${cfg.prefix}${q}`;
+        totalFields++;
+        const val = r[key];
+        if (val === null || val === undefined || val === '') {
+          missingFields++;
+          missingItems.push({id:r['_id'], enum:r[FIELDS.enumerator]||r['_submitted_by']||'?', date:r[FIELDS.sub_date]||r['start'], field:`${scale}: ${key}`, scale});
+        }
+      }
+    });
+  });
+  return { rate: totalFields > 0 ? missingFields/totalFields : 0, items: missingItems };
+}
+
+// Flatliners
+function detectFlatliners(r) {
+  const flags = [];
+  Object.entries(SCALES).forEach(([scale, cfg]) => {
+    const vals = [];
+    for (let q=1; q<=cfg.items; q++) {
+      const v = parseFloat(r[`${cfg.prefix}${q}`]);
+      if (!isNaN(v)) vals.push(v);
+    }
+    if (vals.length >= 3) {
+      const stdev = sd(vals);
+      if (stdev === 0) flags.push({ scale, vals, val: vals[0] });
+    }
+  });
+  return flags;
+}
+
+// Unlikely patterns (alternating, all-extreme)
+function detectPatterns(r) {
+  const flags = [];
+  Object.entries(SCALES).forEach(([scale, cfg]) => {
+    const vals = [];
+    for (let q=1; q<=cfg.items; q++) {
+      const v = parseFloat(r[`${cfg.prefix}${q}`]);
+      if (!isNaN(v)) vals.push(v);
+    }
+    if (vals.length < 4) return;
+    // Alternating: 1-5-1-5 or 0-4-0-4
+    let altCount = 0;
+    for (let i=1; i<vals.length-1; i++) {
+      if (vals[i] !== vals[i-1] && vals[i] === vals[i+1] && vals[i-1] !== vals[i+1]) altCount++;
+    }
+    if (altCount >= Math.floor(vals.length*0.6)) flags.push({scale, type:'Alternating', seq:vals.slice(0,8).join('-')});
+    // All extreme (all 0 or all max)
+    const max = Math.max(...vals), min = Math.min(...vals);
+    if (min === max && (min === 0 || min === 4 || min === 5)) {
+      // Only flag if not already caught by flatliner and it's an extreme value
+      if (min === 0 || min >= 4) flags.push({scale, type:'All extreme', seq:vals.slice(0,8).join('-')});
+    }
+  });
+  return flags;
+}
+
+// Outliers (z>2 on numeric fields + age)
+function countOutliers(data) {
+  let n = 0;
+  const numFields = ['age', 'tot_dignity', 'tot_phq', 'tot_gad', 'tot_pcl', 'tot_well', 'tot_somatic', 'tot_re', 'tot_arm', 'tot_cohesion', 'tot_family', 'tot_ubuntu'];
+  numFields.forEach(field => {
+    const vals = data.map(r=>parseFloat(r[field])).filter(v=>!isNaN(v));
+    if (vals.length < 3) return;
+    const m = mean(vals), s = sd(vals);
+    vals.forEach(v => { if (Math.abs(zscore(v,m,s)) > 2) n++; });
+  });
+  // Also check age range
+  data.forEach(r => { const a=parseFloat(r['age']); if(!isNaN(a)&&(a<15||a>100)) n++; });
+  return n;
+}
+
+function getOutliers(data) {
+  const rows = [];
+  const numFields = ['age'];
+  // Age check
+  data.forEach(r => {
+    const a=parseFloat(r['age']||r['age_0']); 
+    if(!isNaN(a)&&(a<15||a>100)) {
+      rows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],field:'age',val:a,z:'—',sev:'high'});
+    }
+  });
+  // Z-score on scale totals
+  const totFields = Object.keys(SCALES).map(s=>s.toLowerCase().replace(/[^a-z]/g,'').slice(0,6));
+  ['tot_dignity','tot_phq','tot_gad','tot_pcl','tot_well','tot_somatic','tot_re','tot_arm','tot_cohesion','tot_family','tot_ubuntu'].forEach(field => {
+    const vals = data.map(r=>parseFloat(r[field])).filter(v=>!isNaN(v));
+    if (vals.length < 5) return;
+    const m = mean(vals), s = sd(vals);
+    data.forEach(r => {
+      const v=parseFloat(r[field]); if(isNaN(v)) return;
+      const z=zscore(v,m,s);
+      if(Math.abs(z)>2) rows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],field,val:v,z:z.toFixed(2),sev:Math.abs(z)>3?'high':'medium'});
+    });
+  });
+  return rows;
+}
+
+// Duplicates
+function detectDuplicates(data) {
+  const seen = {}, dups = [];
+  data.forEach(r => {
+    // Key on core scale responses concatenated
+    let key = '';
+    Object.entries(SCALES).forEach(([scale,cfg]) => {
+      for(let q=1;q<=Math.min(5,cfg.items);q++) key += (r[`${cfg.prefix}${q}`]||'')+'|';
+    });
+    if (key.length < 5) return;
+    if (seen[key]) {
+      dups.push({ids:[seen[key]['_id'],r['_id']], enum:r[FIELDS.enumerator]||r['_submitted_by']||'?', date:r[FIELDS.sub_date]||r['start'], reason:'Identical scale responses'});
+    } else { seen[key]=r; }
+  });
+  return dups;
+}
+
+// Duration checks
+function getDurationIssues(data) {
+  const rows = [];
+  data.forEach(r => {
+    const d = durMin(r[FIELDS.start]||r['start'], r[FIELDS.end]||r['end']);
+    if (d === null) return;
+    let status='', sev='';
+    if (d < 40) { status='Too short'; sev='high'; }
+    else if (d < 50) { status='Borderline short'; sev='medium'; }
+    else if (d > 120) { status='Too long'; sev='medium'; }
+    if (status) rows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],start:r[FIELDS.start]||r['start'],end:r[FIELDS.end]||r['end'],dur:d,status,sev});
+  });
+  return rows;
+}
+
+// Time window checks
+function getTimeWindowIssues(data) {
+  const rows = [];
+  data.forEach(r => {
+    const startStr = r[FIELDS.start]||r['start'];
+    if (!startStr) return;
+    const st = new Date(startStr);
+    const hm = st.getHours() + st.getMinutes()/60;
+    const endStr = r[FIELDS.end]||r['end'];
+    const et = endStr ? new Date(endStr) : null;
+    const ehm = et ? et.getHours() + et.getMinutes()/60 : null;
+    let issue = '', sev = '';
+    if (hm < 9.5) { issue = `Started before 09:30 (${fmtTime(startStr)})`; sev='high'; }
+    else if (ehm && ehm > 17) { issue = `Ended after 17:00 (${fmtTime(endStr)})`; sev='medium'; }
+    if (issue) rows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||startStr,start:startStr,end:endStr,issue,sev});
+  });
+  return rows;
+}
+
+// Inter-interview gaps
+function getGapIssues(data) {
+  const byEnum = {};
+  data.forEach(r => {
+    const e = r[FIELDS.enumerator]||r['_submitted_by']||'Unknown';
+    if (!byEnum[e]) byEnum[e]=[];
+    byEnum[e].push({id:r['_id'], start:new Date(r[FIELDS.start]||r['start']), end:new Date(r[FIELDS.end]||r['end']), date:r[FIELDS.sub_date]||r['start']});
+  });
+  const flags = [];
+  Object.entries(byEnum).forEach(([en,recs]) => {
+    const sorted = recs.filter(r=>r.end&&!isNaN(r.end)).sort((a,b)=>a.start-b.start);
+    for (let i=1;i<sorted.length;i++) {
+      const gap = Math.round((sorted[i].start - sorted[i-1].end)/60000);
+      let sev='', note='';
+      if (gap < 0) { sev='high'; note='Overlap between interviews'; }
+      else if (gap < 10) { sev='high'; note='Gap too short (<10 min)'; }
+      else if (gap > 180) { sev='medium'; note='Long idle gap (>3 hrs)'; }
+      if (sev) flags.push({enum:en,date:sorted[i].date,idA:sorted[i-1].id,idB:sorted[i].id,gap,sev,note});
+    }
+  });
+  return flags;
+}
+
+// Straight-lining (Lmax)
+function getStraightLining(data) {
+  const flags = [];
+  data.forEach(r => {
+    Object.entries(SCALES).forEach(([scale,cfg]) => {
+      const vals = [];
+      for (let q=1;q<=cfg.items;q++) { const v=r[`${cfg.prefix}${q}`]; if(v!==null&&v!==undefined&&v!=='') vals.push(parseInt(v)); }
+      if (vals.length < 4) return;
+      const threshold = Math.ceil(0.67 * vals.length);
+      // Find longest run
+      let lmax=1, cur=1;
+      for (let i=1;i<vals.length;i++) { if(vals[i]===vals[i-1]) { cur++; lmax=Math.max(lmax,cur); } else cur=1; }
+      if (lmax >= threshold) {
+        // Find the repeated value
+        let bestVal=vals[0], bestRun=0, cRun=1;
+        for (let i=1;i<vals.length;i++) {
+          if(vals[i]===vals[i-1]) { cRun++; if(cRun>bestRun){bestRun=cRun;bestVal=vals[i];} } else cRun=1;
+        }
+        flags.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],scale,lmax,threshold,repeated:bestVal,sev:'high'});
+        ALL_FLAGS.push({type:'Straight-line',sev:'high',id:r['_id'],detail:`${scale}: Lmax=${lmax} ≥ ${threshold}`});
+      }
+    });
+  });
+  return flags;
+}
+
+// Cronbach alpha (JS)
+function cronbachAlpha(matrix) {
+  // matrix: array of arrays (each row = one respondent's items)
+  const n = matrix.length, k = matrix[0].length;
+  if (n < 5 || k < 2) return null;
+  const rowSums = matrix.map(r => r.reduce((a,b)=>a+b,0));
+  const varTotal = sd(rowSums)**2 * (n-1)/n;
+  const varItems = [];
+  for (let j=0;j<k;j++) {
+    const col = matrix.map(r=>r[j]);
+    varItems.push(sd(col)**2 * (n-1)/n);
+  }
+  const sumVarItems = varItems.reduce((a,b)=>a+b,0);
+  return varTotal === 0 ? null : (k/(k-1)) * (1 - sumVarItems/varTotal);
+}
+
+// Item-total correlation
+function itemTotalCorr(matrix) {
+  const k = matrix[0]?.length || 0;
+  const results = [];
+  for (let j=0;j<k;j++) {
+    const itemVals = matrix.map(r=>r[j]);
+    const restSums = matrix.map(r=>r.reduce((a,b,i)=>i!==j?a+b:a,0));
+    const r = pearson(itemVals, restSums);
+    results.push(r);
+  }
+  return results;
+}
+
+function pearson(x, y) {
+  const n=x.length, mx=mean(x), my=mean(y);
+  const num=x.reduce((s,xi,i)=>s+(xi-mx)*(y[i]-my),0);
+  const den=Math.sqrt(x.reduce((s,xi)=>s+(xi-mx)**2,0)*y.reduce((s,yi)=>s+(yi-my)**2,0));
+  return den===0?0:num/den;
+}
+
+function interItemCorr(matrix) {
+  const k=matrix[0]?.length||0; if(k<2) return null;
+  const cols=[]; for(let j=0;j<k;j++) cols.push(matrix.map(r=>r[j]));
+  let sum=0, cnt=0;
+  for(let a=0;a<k;a++) for(let b=a+1;b<k;b++) { sum+=pearson(cols[a],cols[b]); cnt++; }
+  return cnt?sum/cnt:null;
+}
+
+function getScaleMatrix(data, cfg) {
+  const matrix = [];
+  data.forEach(r => {
+    const row = [];
+    for(let q=1;q<=cfg.items;q++) { const v=parseFloat(r[`${cfg.prefix}${q}`]); if(!isNaN(v)) row.push(v); }
+    if(row.length===cfg.items) matrix.push(row);
+  });
+  return matrix;
+}
+
+// ZSTD misfit (simplified infit approximation)
+function getZSTD(data) {
+  const flags = [];
+  if (data.length < 30) return flags;
+  Object.entries(SCALES).forEach(([scale,cfg]) => {
+    const matrices = {};
+    data.forEach(r => {
+      const vals=[]; for(let q=1;q<=cfg.items;q++){const v=parseFloat(r[`${cfg.prefix}${q}`]);if(!isNaN(v))vals.push(v);}
+      if(vals.length===cfg.items) { matrices[r['_id']] = {vals, enum:r[FIELDS.enumerator]||r['_submitted_by']||'?', date:r[FIELDS.sub_date]||r['start']}; }
+    });
+    const allVals = Object.values(matrices).map(m=>m.vals);
+    if (allVals.length < 10) return;
+    // Item means
+    const itemMeans = [];
+    for(let j=0;j<cfg.items;j++) itemMeans.push(mean(allVals.map(v=>v[j])));
+    const itemSDs = [];
+    for(let j=0;j<cfg.items;j++) itemSDs.push(Math.max(0.01, sd(allVals.map(v=>v[j]))));
+    Object.entries(matrices).forEach(([id, m]) => {
+      // Compute outfit MNSQ (mean of squared standardised residuals)
+      const sq = m.vals.map((v,j)=>((v-itemMeans[j])/itemSDs[j])**2);
+      const mnsq = mean(sq);
+      // Approximate ZSTD
+      const zstd = (mnsq**(1/3) - 1) * (3/Math.sqrt(cfg.items));
+      if (Math.abs(zstd) > 2) {
+        const sev = Math.abs(zstd) > 3 ? 'high' : 'medium';
+        flags.push({id,enum:m.enum,date:m.date,scale,zstd:zstd.toFixed(2),infit:'—',outfit:mnsq.toFixed(2),sev});
+        ALL_FLAGS.push({type:'ZSTD misfit',sev,id,detail:`${scale}: ZSTD=${zstd.toFixed(2)}`});
+      }
+    });
+  });
+  return flags;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER DAILY FLAGS
+// ═══════════════════════════════════════════════════════════
+function renderDailyFlags(data) {
+  // Missingness
+  const {items:missItems} = calcMissingness(data);
+  missItems.forEach(m=>ALL_FLAGS.push({type:'Missing',sev:'high',id:m.id,detail:`${m.field}`}));
+  let missHtml = missItems.length === 0 ? emptyRow(6,'No missingness detected ✓') :
+    missItems.map(m=>`<tr>
+      <td class="td-muted">${m.id}</td><td>${m.enum}</td><td>${fmtDate(m.date)}</td>
+      <td>${m.field}</td><td>1</td><td>${pill('flag','Missing')}</td>
+    </tr>`).join('');
+  document.querySelector('#tbl-missing tbody').innerHTML = missHtml;
+
+  // Flatliners
+  const flatRows = [];
+  data.forEach(r => {
+    detectFlatliners(r).forEach(f=>{
+      flatRows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],scale:f.scale,val:f.val});
+      ALL_FLAGS.push({type:'Flatliner',sev:'high',id:r['_id'],detail:`${f.scale}: all ${f.val}`});
+    });
+  });
+  document.querySelector('#tbl-flat tbody').innerHTML = flatRows.length===0 ? emptyRow(6,'No flatliners detected ✓') :
+    flatRows.map(f=>`<tr>
+      <td class="td-muted">${f.id}</td><td>${f.enum}</td><td>${fmtDate(f.date)}</td>
+      <td>${f.scale}</td><td style="font-family:var(--mono);font-size:11px">All = ${f.val}</td>
+      <td>${pill('flag','STDEV = 0')}</td>
+    </tr>`).join('');
+
+  // Patterns
+  const patRows = [];
+  data.forEach(r => {
+    detectPatterns(r).forEach(p=>{
+      patRows.push({id:r['_id'],enum:r[FIELDS.enumerator]||r['_submitted_by']||'?',date:r[FIELDS.sub_date]||r['start'],...p});
+      ALL_FLAGS.push({type:'Unlikely pattern',sev:'medium',id:r['_id'],detail:`${p.scale}: ${p.type}`});
+    });
+  });
+  document.querySelector('#tbl-pattern tbody').innerHTML = patRows.length===0 ? emptyRow(7,'No unlikely patterns detected ✓') :
+    patRows.map(p=>`<tr>
+      <td class="td-muted">${p.id}</td><td>${p.enum}</td><td>${fmtDate(p.date)}</td>
+      <td>${p.scale}</td><td>${p.type}</td>
+      <td style="font-family:var(--mono);font-size:11px">${p.seq}…</td>
+      <td>${pill('warn','Pattern')}</td>
+    </tr>`).join('');
+
+  // Outliers
+  const outRows = getOutliers(data);
+  outRows.forEach(o=>ALL_FLAGS.push({type:'Outlier',sev:o.sev,id:o.id,detail:`${o.field}=${o.val}`}));
+  document.querySelector('#tbl-outlier tbody').innerHTML = outRows.length===0 ? emptyRow(7,'No outliers detected ✓') :
+    outRows.map(o=>`<tr>
+      <td class="td-muted">${o.id}</td><td>${o.enum}</td><td>${fmtDate(o.date)}</td>
+      <td>${o.field}</td><td><strong>${o.val}</strong></td><td>${o.z}</td>
+      <td>${pill(o.sev==='high'?'flag':'warn', o.sev==='high'?'Severe outlier':'Outlier')}</td>
+    </tr>`).join('');
+
+  // Duration
+  const durRows = getDurationIssues(data);
+  durRows.forEach(d=>ALL_FLAGS.push({type:'Duration',sev:d.sev,id:d.id,detail:`${d.dur} min: ${d.status}`}));
+  document.querySelector('#tbl-duration tbody').innerHTML = durRows.length===0 ? emptyRow(7,'All interviews within acceptable duration ✓') :
+    durRows.map(d=>`<tr>
+      <td class="td-muted">${d.id}</td><td>${d.enum}</td><td>${fmtDate(d.date)}</td>
+      <td>${fmtTime(d.start)}</td><td>${fmtTime(d.end)}</td>
+      <td><strong>${d.dur}</strong></td>
+      <td>${pill(d.sev==='high'?'flag':'warn', d.status)}</td>
+    </tr>`).join('');
+
+  // Time window
+  const twRows = getTimeWindowIssues(data);
+  twRows.forEach(t=>ALL_FLAGS.push({type:'Time window',sev:t.sev,id:t.id,detail:t.issue}));
+  document.querySelector('#tbl-timewindow tbody').innerHTML = twRows.length===0 ? emptyRow(7,'All interviews within permitted hours ✓') :
+    twRows.map(t=>`<tr>
+      <td class="td-muted">${t.id}</td><td>${t.enum}</td><td>${fmtDate(t.date)}</td>
+      <td>${fmtTime(t.start)}</td><td>${fmtTime(t.end)}</td><td>${t.issue}</td>
+      <td>${pill(t.sev==='high'?'flag':'warn', 'Out of hours')}</td>
+    </tr>`).join('');
+
+  // Inter-interview gaps
+  const gapRows = getGapIssues(data);
+  gapRows.forEach(g=>ALL_FLAGS.push({type:'Interview gap',sev:g.sev,detail:g.note}));
+  document.querySelector('#tbl-gap tbody').innerHTML = gapRows.length===0 ? emptyRow(6,'No gap issues detected ✓') :
+    gapRows.map(g=>`<tr>
+      <td>${g.enum}</td><td>${fmtDate(g.date)}</td>
+      <td class="td-muted">${g.idA}</td><td class="td-muted">${g.idB}</td>
+      <td><strong>${g.gap}</strong> min</td>
+      <td>${pill(g.sev==='high'?'flag':'warn', g.note)}</td>
+    </tr>`).join('');
+
+  // Duplicates
+  const dupRows = detectDuplicates(data);
+  dupRows.forEach(d=>ALL_FLAGS.push({type:'Duplicate',sev:'high',detail:d.reason}));
+  document.querySelector('#tbl-dup tbody').innerHTML = dupRows.length===0 ? emptyRow(5,'No duplicates detected ✓') :
+    dupRows.map(d=>`<tr>
+      <td class="td-muted">${d.ids.join(', ')}</td><td>${d.enum}</td><td>${fmtDate(d.date)}</td>
+      <td>${d.reason}</td><td>${pill('flag','DUPLICATE')}</td>
+    </tr>`).join('');
+
+  // Straight-lining
+  const slRows = getStraightLining(data);
+  document.querySelector('#tbl-straight tbody').innerHTML = slRows.length===0 ? emptyRow(8,'No straight-lining detected ✓') :
+    slRows.map(s=>`<tr>
+      <td class="td-muted">${s.id}</td><td>${s.enum}</td><td>${fmtDate(s.date)}</td>
+      <td>${s.scale}</td><td><strong>${s.lmax}</strong></td><td>${s.threshold}</td>
+      <td>${s.repeated}</td><td>${pill('flag','FLAGGED')}</td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER WEEKLY METRICS
+// ═══════════════════════════════════════════════════════════
+function renderWeeklyMetrics(data) {
+  // Alpha
+  let alphaHtml = '';
+  Object.entries(SCALES).forEach(([scale,cfg]) => {
+    const mat = getScaleMatrix(data, cfg);
+    if (mat.length < 5) { alphaHtml += `<tr><td>${scale}</td><td>${cfg.items}</td><td>${mat.length}</td><td class="td-muted">—</td><td>${pill('info','Need ≥30')}</td><td>—</td></tr>`; return; }
+    const a = cronbachAlpha(mat);
+    if (a===null) { alphaHtml += `<tr><td>${scale}</td><td>${cfg.items}</td><td>${mat.length}</td><td class="td-muted">—</td><td>${pill('info','Cannot compute')}</td><td>—</td></tr>`; return; }
+    const aFmt = a.toFixed(3);
+    let status, action;
+    if (a >= 0.70)      { status=pill('ok',`α=${aFmt} ✓`); action='None'; }
+    else if (a >= 0.65) { status=pill('warn',`α=${aFmt} ⚠`); action='Review data collection'; }
+    else                { status=pill('flag',`α=${aFmt} ✗`); action='Urgent: debrief collectors'; ALL_FLAGS.push({type:'Low alpha',sev:'high',detail:`${scale}: α=${aFmt}`}); }
+    alphaHtml += `<tr><td><strong>${scale}</strong></td><td>${cfg.items}</td><td>${mat.length}</td><td><strong>${aFmt}</strong></td><td>${status}</td><td>${action}</td></tr>`;
+  });
+  document.querySelector('#tbl-alpha tbody').innerHTML = alphaHtml || emptyRow(6,'No data');
+
+  // ITC
+  let itcHtml = '';
+  Object.entries(SCALES).forEach(([scale,cfg]) => {
+    const mat = getScaleMatrix(data,cfg); if(mat.length<10) return;
+    const corrs = itemTotalCorr(mat);
+    corrs.forEach((r,j)=>{
+      const rFmt=r.toFixed(2);
+      let status;
+      if(r>=0.30) status=pill('ok',`r=${rFmt}`);
+      else if(r>=0.25) status=pill('warn',`r=${rFmt}`);
+      else { status=pill('flag',`r=${rFmt}`); ALL_FLAGS.push({type:'Low item-total r',sev:'medium',detail:`${scale} item ${j+1}: r=${rFmt}`}); }
+      itcHtml += `<tr><td>${scale}</td><td>Item ${j+1}</td><td><strong>${rFmt}</strong></td><td>${status}</td></tr>`;
+    });
+  });
+  document.querySelector('#tbl-itc tbody').innerHTML = itcHtml || emptyRow(4,'Insufficient data');
+
+  // IIC
+  let iicHtml = '';
+  Object.entries(SCALES).forEach(([scale,cfg]) => {
+    const mat = getScaleMatrix(data,cfg); if(mat.length<10) return;
+    const r = interItemCorr(mat); if(r===null) return;
+    const rFmt = r.toFixed(2);
+    let status, interp;
+    if(r>=0.20&&r<=0.50) { status=pill('ok',`r=${rFmt}`); interp='Good cohesion'; }
+    else if(r>=0.15&&r<0.20) { status=pill('warn',`r=${rFmt}`); interp='Weak cohesion'; }
+    else if(r>0.50&&r<=0.60) { status=pill('warn',`r=${rFmt}`); interp='Possible redundancy'; }
+    else if(r<0.15) { status=pill('flag',`r=${rFmt}`); interp='Very weak cohesion'; ALL_FLAGS.push({type:'Low inter-item r',sev:'medium',detail:`${scale}: r=${rFmt}`}); }
+    else { status=pill('flag',`r=${rFmt}`); interp='High redundancy'; }
+    iicHtml += `<tr><td>${scale}</td><td><strong>${rFmt}</strong></td><td>${status}</td><td>${interp}</td></tr>`;
+  });
+  document.querySelector('#tbl-iic tbody').innerHTML = iicHtml || emptyRow(4,'Insufficient data');
+
+  // Weekly duration by enumerator
+  const enumDur = {};
+  thisWeekData().forEach(r => {
+    const e=r[FIELDS.enumerator]||r['_submitted_by']||'?';
+    const d=durMin(r[FIELDS.start]||r['start'],r[FIELDS.end]||r['end']);
+    if(d!==null){if(!enumDur[e])enumDur[e]={name:r['_enum_name']||e,durs:[]};enumDur[e].durs.push(d);}
+  });
+  let durWHtml='';
+  Object.entries(enumDur).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([id,v])=>{
+    const m=Math.round(mean(v.durs)),s=Math.round(sd(v.durs)),mn=Math.min(...v.durs),mx=Math.max(...v.durs);
+    let status;
+    if(m>=50&&m<=120) status=pill('ok','Normal');
+    else if(m>=40) status=pill('warn','Borderline');
+    else { status=pill('flag','Too short'); ALL_FLAGS.push({type:'Duration (weekly avg)',sev:'medium',detail:`${id}: avg ${m} min`}); }
+    durWHtml+=`<tr><td><strong>${id}</strong> — ${v.name}</td><td>${v.durs.length}</td><td><strong>${m}</strong></td><td>${mn}</td><td>${mx}</td><td>${s}</td><td>${status}</td></tr>`;
+  });
+  document.querySelector('#tbl-dur-weekly tbody').innerHTML = durWHtml||emptyRow(7,'No duration data this week');
+
+  // ZSTD
+  const zstdRows = getZSTD(data);
+  let zstdHtml = '';
+  if (data.length < 30) {
+    zstdHtml = emptyRow(7,`Need ≥30 records for ZSTD (have ${data.length})`);
+  } else if (zstdRows.length === 0) {
+    zstdHtml = emptyRow(7,'No ZSTD misfit detected ✓');
+  } else {
+    zstdHtml = zstdRows.map(z=>`<tr>
+      <td class="td-muted">${z.id}</td><td>${z.enum}</td><td>${z.scale}</td>
+      <td class="${Math.abs(parseFloat(z.zstd))>3?'zstd-severe':'zstd-flag'}">${z.zstd}</td>
+      <td>${z.infit}</td><td>${z.outfit}</td>
+      <td>${pill(z.sev==='high'?'flag':'warn', Math.abs(parseFloat(z.zstd))>3?'Severe misfit':'Misfit')}</td>
+    </tr>`).join('');
+  }
+  document.querySelector('#tbl-zstd tbody').innerHTML = zstdHtml;
+
+  // Heatmap
+  const allEnums = [...new Set(RAW_DATA.map(r=>r[FIELDS.enumerator]||r['_submitted_by']||'?'))].sort();
+  const days7 = [];
+  for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days7.push(d.toISOString().split('T')[0]);}
+  const hmData = {};
+  allEnums.forEach(e=>{hmData[e]={};days7.forEach(d=>{hmData[e][d]=0;});});
+  RAW_DATA.forEach(r=>{
+    const e=r[FIELDS.enumerator]||r['_submitted_by']||'?';
+    const d=(r[FIELDS.sub_date]||r['start']||'').split('T')[0];
+    if(hmData[e]&&hmData[e][d]!==undefined) hmData[e][d]++;
+  });
+  let hmHtml='<table class="heatmap"><thead><tr><th style="text-align:left">Enumerator</th>';
+  days7.forEach(d=>{hmHtml+=`<th>${d.slice(5)}</th>`;});
+  hmHtml+='<th>Total</th></tr></thead><tbody>';
+  allEnums.slice(0,12).forEach(e=>{
+    const total=days7.reduce((s,d)=>s+hmData[e][d],0);
+    hmHtml+=`<tr><td style="text-align:left;font-weight:600;padding:4px 8px">${e}</td>`;
+    days7.forEach(d=>{
+      const n=hmData[e][d];
+      const cls=n===0?'h0':n<=3?'h1':n<=6?'h2':n<=9?'h3':'h4';
+      hmHtml+=`<td class="${cls}">${n||'—'}</td>`;
+    });
+    hmHtml+=`<td style="font-weight:700">${total}</td></tr>`;
+  });
+  hmHtml+='</tbody></table>';
+  document.getElementById('tbl-heatmap').outerHTML='<div style="overflow-x:auto">'+hmHtml+'</div>';
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER ENUMERATORS
+// ═══════════════════════════════════════════════════════════
+function renderEnumerators(data) {
+  const td = todayData(), tw = thisWeekData();
+  const eMap = {};
+  RAW_DATA.forEach(r=>{
+    const e=r[FIELDS.enumerator]||r['_submitted_by']||'?';
+    if(!eMap[e]) eMap[e]={id:e,name:r['_enum_name']||e,total:0,today:0,week:0,durs:[],flags:0,flatliners:0,durIssues:0};
+    eMap[e].total++;
+    const dt=r[FIELDS.sub_date]||r['start']||'';
+    if(dt.split('T')[0]===today()) eMap[e].today++;
+    if(dt.split('T')[0]>=thisWeekStart()) eMap[e].week++;
+    const d=durMin(r[FIELDS.start]||r['start'],r[FIELDS.end]||r['end']);
+    if(d!==null) eMap[e].durs.push(d);
+    if(detectFlatliners(r).length>0) eMap[e].flatliners++;
+    if(d!==null&&(d<40||d>120)) eMap[e].durIssues++;
+  });
+  // Count flags per enumerator
+  ALL_FLAGS.forEach(f=>{
+    // flags don't always have enumerator, skip
+  });
+  let html='';
+  Object.values(eMap).sort((a,b)=>b.total-a.total).forEach(e=>{
+    const avgD=e.durs.length?Math.round(mean(e.durs)):null;
+    const durStatus=avgD===null?pill('info','No data'):avgD>=50&&avgD<=120?pill('ok',`${avgD} min`):avgD>=40?pill('warn',`${avgD} min`):pill('flag',`${avgD} min`);
+    const overallStatus=e.flatliners>0||e.durIssues>2?pill('flag','Review'):e.durIssues>0?pill('warn','Monitor'):pill('ok','OK');
+    html+=`<tr>
+      <td style="font-family:var(--mono);font-weight:700;color:var(--teal)">${e.id}</td>
+      <td>${e.name}</td><td><strong>${e.total}</strong></td>
+      <td>${e.today}</td><td>${e.week}</td><td>${durStatus}</td>
+      <td>${e.flags||0}</td>
+      <td>${e.flatliners>0?`<span style="color:var(--red);font-weight:700">${e.flatliners}</span>`:0}</td>
+      <td>${e.durIssues>0?`<span style="color:var(--amber);font-weight:700">${e.durIssues}</span>`:0}</td>
+      <td>${overallStatus}</td>
+    </tr>`;
+  });
+  document.querySelector('#tbl-enumerators tbody').innerHTML=html||emptyRow(10,'No enumerator data');
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER RECORDS
+// ═══════════════════════════════════════════════════════════
+function renderRecords(data) {
+  let html='';
+  data.slice(0,500).forEach((r,i)=>{
+    const d=durMin(r[FIELDS.start]||r['start'],r[FIELDS.end]||r['end']);
+    const durStatus=d===null?'—':d<40?`<span style="color:var(--red)">${d}</span>`:d>120?`<span style="color:var(--amber)">${d}</span>`:d;
+    const hasFlat=detectFlatliners(r).length>0;
+    const flagCount=hasFlat?1:0;
+    const geo=r[FIELDS.geopoint]||r['_geolocation'];
+    const geoStr=Array.isArray(geo)?`${parseFloat(geo[0]).toFixed(4)}, ${parseFloat(geo[1]).toFixed(4)}`:(geo?'✓':'—');
+    html+=`<tr>
+      <td class="td-muted">${i+1}</td>
+      <td class="td-muted" style="font-family:var(--mono)">${r['_id']||'—'}</td>
+      <td>${r[FIELDS.enumerator]||r['_submitted_by']||'—'}</td>
+      <td>${fmtDate(r[FIELDS.sub_date]||r['start'])}</td>
+      <td>${fmtTime(r[FIELDS.start]||r['start'])}</td>
+      <td>${fmtTime(r[FIELDS.end]||r['end'])}</td>
+      <td>${durStatus}</td>
+      <td>${flagCount>0?`<span class="pill flag">${flagCount} flag</span>`:pill('ok','Clean')}</td>
+      <td style="font-size:11px;font-family:var(--mono)">${geoStr}</td>
+    </tr>`;
+  });
+  if(data.length>500) html+=`<tr><td colspan="9" style="text-align:center;color:var(--dgrey);padding:12px;font-style:italic">Showing first 500 of ${data.length} records</td></tr>`;
+  document.querySelector('#tbl-records tbody').innerHTML=html||emptyRow(9,'No records in selected period');
+}
+
+// ═══════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>{
+    if(t.onclick.toString().includes(`'${tab}'`)) t.classList.add('active');
+  });
+  document.getElementById(`panel-${tab}`).classList.add('active');
+  currentTab=tab;
+}
+
+// ═══════════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════════
+function exportFlags() {
+  if(ALL_FLAGS.length===0){alert('No flags to export.');return;}
+  const rows=[['Type','Severity','Submission ID','Detail'],...ALL_FLAGS.map(f=>[f.type,f.sev,f.id||'—',f.detail||'—'])];
+  downloadCSV(rows, `CBS_DQM_Flags_${today()}.csv`);
+}
+function exportRecords() {
+  const filtered=filterByPeriod(RAW_DATA);
+  if(filtered.length===0){alert('No records to export.');return;}
+  const keys=Object.keys(filtered[0]);
+  const rows=[keys,...filtered.map(r=>keys.map(k=>r[k]??''))];
+  downloadCSV(rows, `CBS_DQM_Records_${today()}.csv`);
+}
+function downloadCSV(rows, filename) {
+  const csv=rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+}
+
+// ═══════════════════════════════════════════════════════════
+// AUTO-START
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  setTimeout(loadData, 300);
+});
+
+// Auto-refresh every 5 minutes
+setInterval(loadData, 5 * 60 * 1000);
+</script>
+</body>
+</html>
